@@ -18,7 +18,7 @@ variable "tomcat_version" {
   default = "10.1.33"
 }
 
-resource "aws_instance" "web" {
+resource "aws_instance" "blog" {
   ami           = data.aws_ami.app_ami.id
   instance_type = var.instance_type
 
