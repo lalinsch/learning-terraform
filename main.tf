@@ -33,4 +33,31 @@ resource "aws_instance" "web" {
     mkdir -p /opt/tomcat
     curl -fsSL "https://archive.apache.org/dist/tomcat/tomcat-10/v${var.tomcat_version}/bin/apache-tomcat-${var.tomcat_version}.tar.gz" \
       | tar -xz -C /opt/tomcat --strip-components=1
-    chown
+    chown -R tomcat:tomcat /opt/tomcat
+
+    cat > /etc/systemd/system/tomcat.service <<'UNIT'
+    [Unit]
+    Description=Apache Tomcat
+    After=network.target
+
+    [Service]
+    Type=forking
+    User=tomcat
+    Group=tomcat
+    Environment=JAVA_HOME=/usr/lib/jvm/jre-17
+    Environment=CATALINA_HOME=/opt/tomcat
+    ExecStart=/opt/tomcat/bin/startup.sh
+    ExecStop=/opt/tomcat/bin/shutdown.sh
+
+    [Install]
+    WantedBy=multi-user.target
+    UNIT
+
+    systemctl daemon-reload
+    systemctl enable --now tomcat
+  EOF
+
+  tags = {
+    Name = "HelloWorld"
+  }
+}
