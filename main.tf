@@ -20,7 +20,7 @@ variable "tomcat_version" {
 
 resource "aws_instance" "web" {
   ami           = data.aws_ami.app_ami.id
-  instance_type = "t3.small"
+  instance_type = var.instance_type
 
   user_data_replace_on_change = true
   user_data = <<-EOF
