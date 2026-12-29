@@ -40,6 +40,7 @@ resource "aws_instance" "blog" {
     curl -fsSL "https://archive.apache.org/dist/tomcat/tomcat-10/v${var.tomcat_version}/bin/apache-tomcat-${var.tomcat_version}.tar.gz" \
       | tar -xz -C /opt/tomcat --strip-components=1
     chown -R tomcat:tomcat /opt/tomcat
+    sed -i 's/port="8080"/port="80"/' /opt/tomcat/conf/server.xml
 
     cat > /etc/systemd/system/tomcat.service <<'UNIT'
     [Unit]
@@ -48,6 +49,7 @@ resource "aws_instance" "blog" {
 
     [Service]
     Type=forking
+    AmbientCapabilities=CAP_NET_BIND_SERVICE
     User=tomcat
     Group=tomcat
     Environment=JAVA_HOME=/usr/lib/jvm/jre-17
