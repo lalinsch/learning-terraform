@@ -139,7 +139,7 @@ resource "aws_lb_target_group" "blog" {
   protocol = "HTTP"
   vpc_id   = module.blog_vpc.vpc_id
 }
-s
+
 resource "aws_lb_target_group_attachment" "blog" {
   target_group_arn = aws_lb_target_group.blog.arn
   target_id        = aws_instance.blog.id
