@@ -18,57 +18,6 @@ variable "tomcat_version" {
   default = "10.1.33"
 }
 
-resource "aws_instance" "blog" {
-  ami           = data.aws_ami.app_ami.id
-  instance_type = var.instance_type
-
-
-  vpc_security_group_ids = [module.blog_sg.security_group_id]
-
-  subnet_id = module.blog_vpc.public_subnets[0]
-  associate_public_ip_address = true
-
-  user_data_replace_on_change = true
-  user_data                   = <<-EOF
-    #!/bin/bash
-    set -euo pipefail
-
-    dnf install -y java-17-amazon-corretto-headless
-
-    useradd --system --home-dir /opt/tomcat --shell /sbin/nologin tomcat
-    mkdir -p /opt/tomcat
-    curl -fsSL "https://archive.apache.org/dist/tomcat/tomcat-10/v${var.tomcat_version}/bin/apache-tomcat-${var.tomcat_version}.tar.gz" \
-      | tar -xz -C /opt/tomcat --strip-components=1
-    chown -R tomcat:tomcat /opt/tomcat
-    sed -i 's/port="8080"/port="80"/' /opt/tomcat/conf/server.xml
-
-    cat > /etc/systemd/system/tomcat.service <<'UNIT'
-    [Unit]
-    Description=Apache Tomcat
-    After=network.target
-
-    [Service]
-    Type=forking
-    AmbientCapabilities=CAP_NET_BIND_SERVICE
-    User=tomcat
-    Group=tomcat
-    Environment=JAVA_HOME=/usr/lib/jvm/jre-17
-    Environment=CATALINA_HOME=/opt/tomcat
-    ExecStart=/opt/tomcat/bin/startup.sh
-    ExecStop=/opt/tomcat/bin/shutdown.sh
-
-    [Install]
-    WantedBy=multi-user.target
-    UNIT
-
-    systemctl daemon-reload
-    systemctl enable --now tomcat
-  EOF
-
-  tags = {
-    Name = "HelloWorld"
-  }
-}
 resource "aws_security_group" "blog" {
   name        = "blog"
   description = "Allow HTTP and SSH traffic"
@@ -144,4 +93,29 @@ resource "aws_lb_target_group_attachment" "blog" {
   target_group_arn = aws_lb_target_group.blog.arn
   target_id        = aws_instance.blog.id
   port             = 80
+}
+
+module "blog_autoscaling" {
+  source  = "terraform-aws-modules/autoscaling/aws"
+  version = "9.3.2"
+
+  name = "blog"
+
+  min_size         = 1 
+  max_size         = 2
+
+  vpc_zone_identifier = module.blog_vpc.public_subnets
+
+  launch_template_name = "blog"
+  security_groups      = [module.blog_sg.security_group_id]
+  
+  instance_type = var.instance_type
+  image_id           = data.aws_ami.app_ami.id
+
+  traffic_source_attachments = {
+    blog-alb = {
+      traffic_source_identifier = aws_lb_target_group.blog.arn
+    }
+}
+
 }
